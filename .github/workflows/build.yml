@@ -20,7 +20,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - name: Unpack project and download Godot
         run: |
-          unzip -o monke_tag_godot.zip -d game
+          unzip -o "$(ls *.zip | head -1)" -d game
           sed -i "s/^const SERVER := \"[^\"]*\"/const SERVER := \"$SERVER_IP\"/" game/main.gd
           R=https://github.com/godotengine/godot/releases/download/$V-stable
           curl -fsSL -o godot.zip $R/Godot_v$V-stable_linux.x86_64.zip
