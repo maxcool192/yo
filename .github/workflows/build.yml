@@ -29,6 +29,7 @@ jobs:
           curl -fsSL -o godot.zip "$R/Godot_v$V-stable_linux.x86_64.zip"
           curl -fsSL -o templates.tpz "$R/Godot_v$V-stable_export_templates.tpz"
           curl -fsSL -o vendors.zip "$GH/GodotVR/godot_openxr_vendors/releases/download/4.1.1-stable/godotopenxrvendorsaddon.zip"
+          curl -fsSL -o apktool.jar "$GH/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar"
           unzip -q godot.zip
           mv Godot_v$V-stable_linux.x86_64 godot
           T=$HOME/.local/share/godot/export_templates/$V.stable
@@ -45,9 +46,9 @@ jobs:
         run: |
           timeout 60 ./godot --headless --path game --import || true
           ./godot --headless --path game --install-android-build-template --export-release Quest "$PWD/raw.apk"
-          apktool d -f raw.apk -o unpacked
+          java -jar apktool.jar d -f raw.apk -o unpacked
           sed -i 's/android:name="com.oculus.supportedDevices" android:value="[^"]*"/android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s"/g' unpacked/AndroidManifest.xml
-          apktool b unpacked -o unsigned.apk
+          java -jar apktool.jar b unpacked -o unsigned.apk
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BUILD_TOOLS/zipalign" -f 4 unsigned.apk aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks /tmp/release.keystore --ks-key-alias releasekey --ks-pass pass:androidpassword --key-pass pass:androidpassword --out monke.apk aligned.apk
