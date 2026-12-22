@@ -24,11 +24,10 @@ jobs:
           sed -i "s/^const SERVER := \"[^\"]*\"/const SERVER := \"$SERVER_IP\"/" game/main.gd
           sed -i 's/config\/name="[^"]*"/config\/name="monke123"/' game/project.godot
           sed -i 's/package\/name="[^"]*"/package\/name="monke123"/' game/export_presets.cfg
-          printf '\nmeta_xr_features/quest_2=true\nmeta_xr_features/quest_3=true\nmeta_xr_features/quest_3s=true\nmeta_xr_features/quest_pro=true\n' >> game/export_presets.cfg
-          R=https://github.com/godotengine/godot/releases/download/$V-stable
+          R=https://github.com
           curl -fsSL -o godot.zip $R/Godot_v$V-stable_linux.x86_64.zip
           curl -fsSL -o templates.tpz $R/Godot_v$V-stable_export_templates.tpz
-          curl -fsSL -o vendors.zip https://github.com/GodotVR/godot_openxr_vendors/releases/download/4.1.1-stable/godotopenxrvendorsaddon.zip
+          curl -fsSL -o vendors.zip https://github.com
           unzip -q godot.zip
           mv Godot_v$V-stable_linux.x86_64 godot
           T=$HOME/.local/share/godot/export_templates/$V.stable
@@ -41,10 +40,19 @@ jobs:
           keytool -genkeypair -keystore /tmp/release.keystore -alias releasekey -storepass androidpassword -keypass androidpassword -keyalg RSA -validity 10000 -dname "CN=Monke123"
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
-      - name: Export APK
+      - name: Install Android template and patch Manifest
         run: |
           ./godot --headless --path game --import
-          ./godot --headless --path game --install-android-build-template --export-release Quest "$PWD/monke.apk"
+          ./godot --headless --path game --install-android-build-template
+          MANIFEST="game/android/build/AndroidManifest.xml"
+          if grep -q "com.oculus.supportedDevices" "$MANIFEST"; then
+            sed -i 's/android:name="com.oculus.supportedDevices" android:value="[^"]*"/android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s"/g' "$MANIFEST"
+          else
+            sed -i 's/<\/application>/    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" \/>\n    <\/application>/' "$MANIFEST"
+          fi
+      - name: Export APK
+        run: |
+          ./godot --headless --path game --export-release Quest "$PWD/monke.apk"
           test -f monke.apk
       - uses: actions/upload-artifact@v4
         with: { name: monke-apk, path: monke.apk }
