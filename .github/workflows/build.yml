@@ -11,9 +11,9 @@ jobs:
     env:
       V: 4.4.1
       SERVER_IP: ${{ inputs.server_ip }}
-      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
-      GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+      GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /tmp/release.keystore
+      GODOT_ANDROID_KEYSTORE_RELEASE_USER: releasekey
+      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: androidpassword
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,6 +22,9 @@ jobs:
         run: |
           unzip -o "$(ls *.zip | head -1)" -d game
           sed -i "s/^const SERVER := \"[^\"]*\"/const SERVER := \"$SERVER_IP\"/" game/main.gd
+          sed -i 's/config\/name="[^"]*"/config\/name="monke123"/' game/project.godot
+          sed -i 's/package\/name="[^"]*"/package\/name="monke123"/' game/export_presets.cfg
+          printf '\nmeta_xr_features/quest_2=true\nmeta_xr_features/quest_3=true\nmeta_xr_features/quest_3s=true\nmeta_xr_features/quest_pro=true\n' >> game/export_presets.cfg
           R=https://github.com/godotengine/godot/releases/download/$V-stable
           curl -fsSL -o godot.zip $R/Godot_v$V-stable_linux.x86_64.zip
           curl -fsSL -o templates.tpz $R/Godot_v$V-stable_export_templates.tpz
@@ -35,13 +38,13 @@ jobs:
           cp -r "$(find vendors -type d -name godotopenxrvendors | head -1)" game/addons/
       - name: Set up signing and Android paths
         run: |
-          keytool -genkeypair -keystore /tmp/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -validity 10000 -dname "CN=Debug"
+          keytool -genkeypair -keystore /tmp/release.keystore -alias releasekey -storepass androidpassword -keypass androidpassword -keyalg RSA -validity 10000 -dname "CN=Monke123"
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
       - name: Export APK
         run: |
           ./godot --headless --path game --import
-          ./godot --headless --path game --install-android-build-template --export-debug Quest "$PWD/monke.apk"
+          ./godot --headless --path game --install-android-build-template --export-release Quest "$PWD/monke.apk"
           test -f monke.apk
       - uses: actions/upload-artifact@v4
         with: { name: monke-apk, path: monke.apk }
