@@ -24,10 +24,11 @@ jobs:
           sed -i "s/^const SERVER := \"[^\"]*\"/const SERVER := \"$SERVER_IP\"/" game/main.gd
           sed -i 's/config\/name="[^"]*"/config\/name="monke123"/' game/project.godot
           sed -i 's/package\/name="[^"]*"/package\/name="monke123"/' game/export_presets.cfg
-          R=https://github.com
-          curl -fsSL -o godot.zip $R/Godot_v$V-stable_linux.x86_64.zip
-          curl -fsSL -o templates.tpz $R/Godot_v$V-stable_export_templates.tpz
-          curl -fsSL -o vendors.zip https://github.com
+          GH="https://github.com"
+          R="$GH/godotengine/godot/releases/download/$V-stable"
+          curl -fsSL -o godot.zip "$R/Godot_v$V-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$R/Godot_v$V-stable_export_templates.tpz"
+          curl -fsSL -o vendors.zip "$GH/GodotVR/godot_openxr_vendors/releases/download/4.1.1-stable/godotopenxrvendorsaddon.zip"
           unzip -q godot.zip
           mv Godot_v$V-stable_linux.x86_64 godot
           T=$HOME/.local/share/godot/export_templates/$V.stable
@@ -56,4 +57,3 @@ jobs:
           test -f monke.apk
       - uses: actions/upload-artifact@v4
         with: { name: monke-apk, path: monke.apk }
-
