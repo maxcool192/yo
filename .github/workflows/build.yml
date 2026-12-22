@@ -11,9 +11,9 @@ jobs:
     env:
       V: 4.4.1
       SERVER_IP: ${{ inputs.server_ip }}
-      GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /tmp/release.keystore
-      GODOT_ANDROID_KEYSTORE_RELEASE_USER: releasekey
-      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: androidpassword
+      GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/monke.keystore
+      GODOT_ANDROID_KEYSTORE_RELEASE_USER: monke
+      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: c837bffc0064c2e55a805fcf
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,14 +22,10 @@ jobs:
         run: |
           unzip -o "$(ls *.zip | head -1)" -d game
           sed -i "s/^const SERVER := \"[^\"]*\"/const SERVER := \"$SERVER_IP\"/" game/main.gd
-          sed -i 's/config\/name="[^"]*"/config\/name="monke123"/' game/project.godot
-          sed -i 's/package\/name="[^"]*"/package\/name="monke123"/' game/export_presets.cfg
-          GH="https://github.com"
-          R="$GH/godotengine/godot/releases/download/$V-stable"
-          curl -fsSL -o godot.zip "$R/Godot_v$V-stable_linux.x86_64.zip"
-          curl -fsSL -o templates.tpz "$R/Godot_v$V-stable_export_templates.tpz"
-          curl -fsSL -o vendors.zip "$GH/GodotVR/godot_openxr_vendors/releases/download/4.1.1-stable/godotopenxrvendorsaddon.zip"
-          curl -fsSL -o apktool.jar "$GH/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar"
+          R=https://github.com/godotengine/godot/releases/download/$V-stable
+          curl -fsSL -o godot.zip $R/Godot_v$V-stable_linux.x86_64.zip
+          curl -fsSL -o templates.tpz $R/Godot_v$V-stable_export_templates.tpz
+          curl -fsSL -o vendors.zip https://github.com/GodotVR/godot_openxr_vendors/releases/download/4.1.1-stable/godotopenxrvendorsaddon.zip
           unzip -q godot.zip
           mv Godot_v$V-stable_linux.x86_64 godot
           T=$HOME/.local/share/godot/export_templates/$V.stable
@@ -39,19 +35,13 @@ jobs:
           cp -r "$(find vendors -type d -name godotopenxrvendors | head -1)" game/addons/
       - name: Set up signing and Android paths
         run: |
-          keytool -genkeypair -keystore /tmp/release.keystore -alias releasekey -storepass androidpassword -keypass androidpassword -keyalg RSA -validity 10000 -dname "CN=Monke123"
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
-      - name: Export and patch APK
+      - name: Export APK
         run: |
-          timeout 60 ./godot --headless --path game --import || true
-          ./godot --headless --path game --install-android-build-template --export-release Quest "$PWD/raw.apk"
-          java -jar apktool.jar d -f raw.apk -o unpacked
-          sed -i 's/android:name="com.oculus.supportedDevices" android:value="[^"]*"/android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s"/g' unpacked/AndroidManifest.xml
-          java -jar apktool.jar b unpacked -o unsigned.apk
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BUILD_TOOLS/zipalign" -f 4 unsigned.apk aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks /tmp/release.keystore --ks-key-alias releasekey --ks-pass pass:androidpassword --key-pass pass:androidpassword --out monke.apk aligned.apk
+          ./godot --headless --path game --import
+          printf '\nversion/code=%s\n' "$GITHUB_RUN_NUMBER" >> game/export_presets.cfg
+          ./godot --headless --path game --install-android-build-template --export-release Quest "$PWD/monke.apk"
           test -f monke.apk
       - uses: actions/upload-artifact@v4
         with: { name: monke-apk, path: monke.apk }
