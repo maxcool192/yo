@@ -41,21 +41,16 @@ jobs:
           keytool -genkeypair -keystore /tmp/release.keystore -alias releasekey -storepass androidpassword -keypass androidpassword -keyalg RSA -validity 10000 -dname "CN=Monke123"
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
-      - name: Install Android template and patch Manifest
-        run: |
-          mkdir -p game/android/build
-          unzip -q "$HOME/.local/share/godot/export_templates/$V.stable/android_source.zip" -d game/android/build
-          touch game/android/.gdignore
-          MANIFEST="game/android/build/AndroidManifest.xml"
-          if grep -q "com.oculus.supportedDevices" "$MANIFEST"; then
-            sed -i 's/android:name="com.oculus.supportedDevices" android:value="[^"]*"/android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s"/g' "$MANIFEST"
-          else
-            sed -i 's/<\/application>/    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" \/>\n    <\/application>/' "$MANIFEST"
-          fi
-      - name: Export APK
+      - name: Export and patch APK
         run: |
           timeout 60 ./godot --headless --path game --import || true
-          ./godot --headless --path game --export-release Quest "$PWD/monke.apk"
+          ./godot --headless --path game --install-android-build-template --export-release Quest "$PWD/raw.apk"
+          apktool d -f raw.apk -o unpacked
+          sed -i 's/android:name="com.oculus.supportedDevices" android:value="[^"]*"/android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s"/g' unpacked/AndroidManifest.xml
+          apktool b unpacked -o unsigned.apk
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/zipalign" -f 4 unsigned.apk aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/release.keystore --ks-key-alias releasekey --ks-pass pass:androidpassword --key-pass pass:androidpassword --out monke.apk aligned.apk
           test -f monke.apk
       - uses: actions/upload-artifact@v4
         with: { name: monke-apk, path: monke.apk }
